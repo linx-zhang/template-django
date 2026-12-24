@@ -25,8 +25,10 @@ JSON API 使用 Django 会话和 CSRF。浏览器先 `GET /api/v1/auth/csrf`，�
 - `config/` 负责设置、路由、请求 ID、健康检查和 WSGI/ASGI。`manage.py` 默认开发配置；部署入口默认生产配置，需要独立的 `DJANGO_SECRET_KEY`、`DJANGO_ALLOWED_HOSTS` 和数据库环境变量。部署时收集静态文件，由代理或静态资源服务提供 `/static/`。
 - `apps/accounts/` 是自定义用户模型与 Admin 的基础，不是临时示例。已有迁移后不要随意替换用户模型。`/api/v1/auth/` 提供 CSRF、登录、退出和当前用户。
 - `apps/core/` 提供时间戳和可选审计基类。`apps/notes/` 是可移除示例，演示软删除、未删除行唯一的 `slug`、`created_by` / `updated_by` 和 Admin 写入服务。默认查询看不到已删除笔记。匿名访问 Admin 会跳到登录页。
-- `apps/assets/` 用数据库记录对象元数据和配额。客户端先申请上传，再直传 S3，最后调用 complete。服务端用 HEAD 核对大小和类型后才把状态改为 `uploaded`。API 错误响应保留 HTTP 状态码，并返回 `code`、`message`、`request_id`。
+- `apps/assets/` 用数据库记录对象元数据和配额。客户端先申请上传，再直传 S3，最后调用 complete。服务端用 HEAD 核对大小和类型后才把状态改为 `uploaded`。业务模块通过 `mark_attached` / `release_attachment` 挂接或释放文件；仍处于 `attached` 的对象不能直接删除。API 错误响应保留 HTTP 状态码，并返回 `code`、`message`、`request_id`。
 - 模型变更后执行 `uv run python manage.py makemigrations`，审阅迁移后执行 `make migrate`。
+- 调用外部 HTTP 服务时使用 `apps.core.http.get_http()`，不要在业务代码里临时创建客户端。超时由 `HTTP_TIMEOUT_SECONDS` 控制，默认 10 秒。超时和连不上分别对应 `OutboundTimeout`、`OutboundUnavailable`。
+- 后台任务把业务行状态写成 `queued`、`running`、`succeeded` 或 `failed`，并用 `apps.core.jobs.is_active()` 判断是否仍在进行。服务端读取对象字节时使用 `apps.assets.s3.get_object_bytes()`。
 - 缓存使用 Django `RedisCache`。业务代码通过 `django.core.cache.cache` 读写，不要把 Redis 当唯一数据源。
 - `config/celery.py` 自动发现应用的 `tasks.py`，内置 `ping` 探针。存储清理任务默认每小时调度一次，需要 Beat 进程。依赖写入结果的任务通过 `delay_on_commit()` 派发。
 

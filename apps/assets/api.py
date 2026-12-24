@@ -138,5 +138,8 @@ class AssetDetailView(APIView):
         asset = owned_asset(request.user, asset_id)
         if asset is None:
             raise NotFound("Asset not found")
-        services.abandon(asset)
+        try:
+            services.delete_asset(asset)
+        except ValueError as exc:
+            raise Conflict(str(exc)) from exc
         return Response(status=status.HTTP_204_NO_CONTENT)

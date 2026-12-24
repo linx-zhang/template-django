@@ -137,6 +137,7 @@ STORAGE_ALLOWED_CONTENT_TYPES = tuple(
         ],
     )
 )
+HTTP_TIMEOUT_SECONDS = env.float("HTTP_TIMEOUT_SECONDS", default=10.0)
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["apps.accounts.authentication.SessionAuth"],

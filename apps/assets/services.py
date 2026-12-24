@@ -108,6 +108,31 @@ def complete_upload(asset: Asset) -> Asset:
     return asset
 
 
+@transaction.atomic
+def mark_attached(asset: Asset) -> Asset:
+    asset = Asset.objects.select_for_update().get(pk=asset.pk)
+    if asset.status not in {Asset.Status.UPLOADED, Asset.Status.ATTACHED}:
+        raise ValueError("asset is not uploaded")
+    asset.status = Asset.Status.ATTACHED
+    asset.save(update_fields=["status", "updated_at"])
+    return asset
+
+
+@transaction.atomic
+def release_attachment(asset: Asset) -> Asset:
+    asset = Asset.objects.select_for_update().get(pk=asset.pk)
+    if asset.status == Asset.Status.ATTACHED:
+        asset.status = Asset.Status.UPLOADED
+        asset.save(update_fields=["status", "updated_at"])
+    return asset
+
+
+def delete_asset(asset: Asset) -> None:
+    if asset.status == Asset.Status.ATTACHED:
+        raise ValueError("asset is attached")
+    abandon(asset)
+
+
 def cleanup_assets() -> dict[str, int]:
     cutoff = timezone.now() - timedelta(seconds=settings.S3_PRESIGN_EXPIRES * 2)
     abandoned = 0

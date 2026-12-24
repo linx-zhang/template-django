@@ -1,11 +1,20 @@
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
 import pytest
 from django.test import Client
 
 from apps.accounts.models import User
+from apps.assets.models import Asset
+from apps.assets.services import mark_attached
 
 pytestmark = pytest.mark.django_db
+
+
+def create_user() -> str:
+    username = f"user-{uuid4().hex[:10]}"
+    User.objects.create_user(username, password="correct-horse")
+    return username
 
 
 def login(client: Client, username: str, password: str) -> None:
@@ -29,8 +38,8 @@ def test_assets_require_authentication(client):
 
 
 def test_presigned_upload_updates_usage(client):
-    User.objects.create_user("linx", password="correct-horse")
-    login(client, "linx", "correct-horse")
+    username = create_user()
+    login(client, username, "correct-horse")
     body = b"hello storage"
     token = client.cookies["csrftoken"].value
     created = client.post(
@@ -67,11 +76,41 @@ def test_presigned_upload_updates_usage(client):
     assert client.get("/api/v1/assets/usage").json()["used_bytes"] == 0
 
 
+def test_attached_asset_cannot_be_deleted(client):
+    username = create_user()
+    login(client, username, "correct-horse")
+    body = b"keep me"
+    token = client.cookies["csrftoken"].value
+    created = client.post(
+        "/api/v1/assets",
+        data={"filename": "keep.txt", "content_type": "text/plain", "size": len(body)},
+        content_type="application/json",
+        headers={"X-CSRFToken": token},
+    )
+    plan = created.json()
+    upload = Request(plan["upload_url"], data=body, headers=plan["headers"], method="PUT")
+    with urlopen(upload, timeout=10) as uploaded:
+        assert uploaded.status in {200, 204}
+    completed = client.post(
+        f"/api/v1/assets/{plan['asset']['id']}/complete",
+        headers={"X-CSRFToken": token},
+    )
+    assert completed.status_code == 200
+    mark_attached(Asset.objects.get(pk=plan["asset"]["id"]))
+    blocked = client.delete(
+        f"/api/v1/assets/{plan['asset']['id']}",
+        headers={"X-CSRFToken": token},
+    )
+    assert blocked.status_code == 409
+    assert blocked.json()["code"] == "conflict"
+
+
 def test_quota_rejects_oversized_reservation(client):
-    user = User.objects.create_user("linx", password="correct-horse")
+    username = create_user()
+    user = User.objects.get(username=username)
     user.storage_quota_bytes = 4
     user.save(update_fields=["storage_quota_bytes"])
-    login(client, "linx", "correct-horse")
+    login(client, username, "correct-horse")
     token = client.cookies["csrftoken"].value
     rejected = client.post(
         "/api/v1/assets",

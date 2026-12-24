@@ -22,7 +22,9 @@
 - **模型基类**：业务表默认继承 `apps.core.models.TimestampedModel`，包含 `created_at`、`updated_at`、`deleted_at`。默认 manager 排除已软删除行。需要记录操作人时再继承 `AuditedModel`，只保留 `created_by` 和 `updated_by`。不设 `deleted_by`；删除者如需追溯，走审计日志。软删除表上的唯一字段使用 `deleted_at IS NULL` 条件的 `UniqueConstraint`。`User` 继续使用 Django 自带的 `is_active` 和 `date_joined`。
 - **用户与权限**：首次迁移前在 `apps/accounts/` 定义基于 `AbstractUser` 的最小用户模型并设置 `AUTH_USER_MODEL`，在该应用的首个迁移中创建它。其他应用通过 `settings.AUTH_USER_MODEL` 或 `get_user_model()` 引用用户。优先复用 Django 的认证、组和权限。JSON API 使用会话认证和 CSRF，不把会话放进浏览器本地存储。
 - **入口边界**：Admin、管理命令和任务共用业务用例。对外 JSON API 使用 Django REST Framework，统一挂到 `/api/v1/`。错误响应保留 HTTP 状态码，并返回 `code`、`message`、`request_id`；校验失败另附 `errors`。CORS 只允许明确来源。关键写入显式调用服务，不靠 signals 串联业务流程，不在 GET 请求中修改数据。
-- **对象存储**：文件直传 S3 兼容服务，应用不转发文件字节。数据库保存对象键、所有者、大小、类型、状态和配额占用。上传先占配额，complete 时用 HEAD 核对后再标记完成。
+- **对象存储**：文件直传 S3 兼容服务，应用不转发文件字节。数据库保存对象键、所有者、大小、类型、状态和配额占用。上传先占配额，complete 时用 HEAD 核对后再标记完成。业务模块通过 `mark_attached` / `release_attachment` 挂接文件；`attached` 对象不能直接删除。清理任务删除过期未完成上传。
+- **对外 HTTP**：进程内共用 `apps.core.http.OutboundHttp`，通过 `get_http()` 取得。设置超时，不跟随重定向。业务代码不要临时创建 `httpx.Client`。
+- **任务状态**：事务提交成功后再派发任务。业务行记录 `queued`、`running`、`succeeded`、`failed`；进行中用 `apps.core.jobs.is_active()` 判断。worker 读取对象内容时使用 `apps.assets.s3.get_object_bytes()`。
 
 ## 后台任务
 

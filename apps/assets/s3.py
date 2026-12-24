@@ -145,6 +145,11 @@ def head_object(key: str) -> dict:
     return internal_client().head_object(Bucket=settings.S3_BUCKET, Key=key)
 
 
+def get_object_bytes(key: str) -> bytes:
+    response = internal_client().get_object(Bucket=settings.S3_BUCKET, Key=key)
+    return response["Body"].read()
+
+
 def presign_get(key: str, filename: str) -> str:
     encoded = quote(filename or safe_filename(filename))
     disposition = f"attachment; filename=\"{safe_filename(filename)}\"; filename*=UTF-8''{encoded}"
