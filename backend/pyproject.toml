@@ -1,0 +1,34 @@
+[project]
+name = "template-django"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "celery[redis]>=5.5,<6",
+    "django-environ>=0.12,<1",
+    "django>=5.2,<5.3",
+    "gunicorn>=23",
+    "psycopg[binary]>=3.2,<4",
+    "python-json-logger>=3,<5",
+]
+
+[dependency-groups]
+dev = [
+    "pytest-django>=4.10",
+    "pytest>=8",
+    "ruff>=0.11",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["**/migrations/[0-9]*.py", "migrations/versions"]
+
+[tool.ruff.lint]
+extend-select = ["I"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
