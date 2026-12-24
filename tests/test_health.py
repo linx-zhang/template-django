@@ -15,3 +15,15 @@ def test_ready_checks_database(client, monkeypatch):
 
     monkeypatch.setattr(connection, "cursor", unavailable)
     assert client.get("/health/ready").status_code == 503
+
+
+@pytest.mark.django_db
+def test_ready_checks_cache(client, monkeypatch):
+    from django.core.cache import cache
+    from redis.exceptions import ConnectionError as RedisConnectionError
+
+    def unavailable(*args, **kwargs):
+        raise RedisConnectionError
+
+    monkeypatch.setattr(cache, "set", unavailable)
+    assert client.get("/health/ready").status_code == 503

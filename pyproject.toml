@@ -8,6 +8,7 @@ dependencies = [
     "django>=5.2,<5.3",
     "gunicorn>=23",
     "psycopg[binary]>=3.2,<4",
+    "redis>=5",
     "python-json-logger>=3,<5",
 ]
 

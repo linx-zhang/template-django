@@ -3,19 +3,19 @@ PORT ?= 8050
 
 setup:
 	python3 scripts/init_env.py
-	docker compose up -d --wait db
+	docker compose up -d --wait db pgbouncer redis
 	uv sync --locked
 	$(MAKE) migrate
 
 migrate:
-	uv run python manage.py migrate
+	DJANGO_DB_POOLED=0 uv run python manage.py migrate
 
 dev:
 	uv run python manage.py runserver 127.0.0.1:$(PORT)
 
 worker: CELERY_OPTIONS = -c 2
 worker beat:
-	docker compose --profile tasks up -d --wait redis
+	docker compose up -d --wait redis
 	DJANGO_SETTINGS_MODULE=config.settings.development \
 		uv run celery -A config.celery $@ -l INFO $(CELERY_OPTIONS)
 
@@ -27,4 +27,4 @@ check:
 	uv run pytest -q
 
 down:
-	docker compose --profile tasks down
+	docker compose down

@@ -22,6 +22,8 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "apps.accounts",
+    "apps.core",
+    "apps.notes",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -45,15 +47,21 @@ TEMPLATES = [
         },
     }
 ]
+# Transaction pooling cannot keep server-side cursors or prepared statements.
+_pooled = env.bool("DJANGO_DB_POOLED", default=True)
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
         "HOST": env("POSTGRES_HOST", default="127.0.0.1"),
-        "PORT": env.int("POSTGRES_PORT", default=15433),
+        "PORT": env.int(
+            "PGBOUNCER_PORT" if _pooled else "POSTGRES_PORT", default=16433 if _pooled else 15433
+        ),
         "NAME": env("POSTGRES_DB", default="app"),
         "USER": env("POSTGRES_USER", default="app"),
         "PASSWORD": env("POSTGRES_PASSWORD"),
-        "OPTIONS": {"connect_timeout": 3},
+        "CONN_MAX_AGE": 0,
+        "DISABLE_SERVER_SIDE_CURSORS": _pooled,
+        "OPTIONS": {"connect_timeout": 3, **({"prepare_threshold": None} if _pooled else {})},
     }
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -73,9 +81,16 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-CELERY_BROKER_URL = env(
-    "CELERY_BROKER_URL", default=f"redis://127.0.0.1:{env.int('REDIS_PORT', default=16380)}/0"
-)
+_redis = f"redis://127.0.0.1:{env.int('REDIS_PORT', default=16380)}"
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", default=f"{_redis}/0")
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": env("CACHE_URL", default=f"{_redis}/1"),
+        "KEY_PREFIX": "app",
+        "TIMEOUT": 300,
+    }
+}
 CELERY_TASK_IGNORE_RESULT = True
 CELERY_TASK_TIME_LIMIT = 60
 CELERY_TIMEZONE = TIME_ZONE
