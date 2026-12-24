@@ -8,6 +8,6 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
-backend/staticfiles/
+/staticfiles/
 celerybeat-schedule*
 *.log
