@@ -6,8 +6,16 @@ from .services import create_note, delete_note, update_note
 
 @admin.register(Note)
 class NoteAdmin(admin.ModelAdmin):
-    list_display = ("title", "created_at", "updated_at", "deleted_at", "created_by", "updated_by")
-    search_fields = ("title",)
+    list_display = (
+        "title",
+        "slug",
+        "created_at",
+        "updated_at",
+        "deleted_at",
+        "created_by",
+        "updated_by",
+    )
+    search_fields = ("title", "slug")
     readonly_fields = ("created_at", "updated_at", "deleted_at", "created_by", "updated_by")
 
     def get_queryset(self, request):
@@ -15,9 +23,9 @@ class NoteAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         if change:
-            update_note(obj, title=obj.title, actor=request.user)
+            update_note(obj, title=obj.title, slug=obj.slug, actor=request.user)
             return
-        created = create_note(title=obj.title, actor=request.user)
+        created = create_note(title=obj.title, slug=obj.slug, actor=request.user)
         obj.pk = created.pk
         obj.created_at = created.created_at
         obj.updated_at = created.updated_at

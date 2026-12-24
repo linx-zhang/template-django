@@ -21,12 +21,18 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "corsheaders",
+    "rest_framework",
+    "drf_spectacular",
     "apps.accounts",
     "apps.core",
     "apps.notes",
+    "apps.assets",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "config.request_id.RequestIdMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -94,6 +100,55 @@ CACHES = {
 CELERY_TASK_IGNORE_RESULT = True
 CELERY_TASK_TIME_LIMIT = 60
 CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    "cleanup-storage": {"task": "apps.assets.tasks.cleanup_storage", "schedule": 3600},
+}
+
+CORS_ALLOWED_ORIGINS = env.list(
+    "CORS_ALLOWED_ORIGINS", default=["http://127.0.0.1:5173", "http://localhost:5173"]
+)
+CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_METHODS = ["DELETE", "GET", "OPTIONS", "PATCH", "POST"]
+CORS_ALLOW_HEADERS = ["content-type", "x-csrftoken", "x-request-id"]
+CORS_EXPOSE_HEADERS = ["x-request-id"]
+CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
+
+S3_ENDPOINT_URL = env("S3_ENDPOINT_URL", default="http://127.0.0.1:19200")
+S3_PUBLIC_ENDPOINT_URL = env("S3_PUBLIC_ENDPOINT_URL", default=S3_ENDPOINT_URL)
+S3_ACCESS_KEY = env("S3_ACCESS_KEY")
+S3_SECRET_KEY = env("S3_SECRET_KEY")
+S3_BUCKET = env("S3_BUCKET", default="app")
+S3_REGION = env("S3_REGION", default="us-east-1")
+S3_PRESIGN_EXPIRES = env.int("S3_PRESIGN_EXPIRES", default=600)
+S3_MULTIPART_THRESHOLD = env.int("S3_MULTIPART_THRESHOLD", default=5 * 1024 * 1024)
+S3_MULTIPART_PART_SIZE = env.int("S3_MULTIPART_PART_SIZE", default=5 * 1024 * 1024)
+STORAGE_USER_QUOTA_BYTES = env.int("STORAGE_USER_QUOTA_BYTES", default=100 * 1024 * 1024)
+STORAGE_MAX_FILE_BYTES = env.int("STORAGE_MAX_FILE_BYTES", default=20 * 1024 * 1024)
+STORAGE_ALLOWED_CONTENT_TYPES = tuple(
+    env.list(
+        "STORAGE_ALLOWED_CONTENT_TYPES",
+        default=[
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "image/gif",
+            "application/pdf",
+            "text/plain",
+        ],
+    )
+)
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["apps.accounts.authentication.SessionAuth"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "EXCEPTION_HANDLER": "config.errors.api_exception_handler",
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "UNAUTHENTICATED_USER": None,
+}
+SPECTACULAR_SETTINGS = {
+    "TITLE": "template-django",
+    "VERSION": "0.1.0",
+}
 
 LOGGING = {
     "version": 1,

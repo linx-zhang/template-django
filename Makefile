@@ -3,9 +3,10 @@ PORT ?= 8050
 
 setup:
 	python3 scripts/init_env.py
-	docker compose up -d --wait db pgbouncer redis
+	docker compose up -d --wait db pgbouncer redis objectstore
 	uv sync --locked
 	$(MAKE) migrate
+	uv run python manage.py ensure_bucket
 
 migrate:
 	DJANGO_DB_POOLED=0 uv run python manage.py migrate
